@@ -4,7 +4,7 @@ import "./StudioResponsive.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandColorPicker from "./BrandColorPicker";
-import { brandColor, type BrandColorToken } from "@/lib/studio/brandColors";
+import { brandColor, studioArtworkStyles, type BrandColorToken } from "@/lib/studio/brandColors";
 import type {
   StudioElement,
   StudioProject,
@@ -12,8 +12,18 @@ import type {
   StudioGradient,
   StudioShapeType,
 } from "@/lib/studio/types";
-import { canvasPresets, type CanvasPreset } from "@/lib/studio/canvasPresets";
-import { studioFonts, type StudioFont } from "@/lib/studio/fonts";
+import {
+  canvasPresets,
+  canvasPresetGroups,
+  canonicalCanvasPreset,
+  type CanvasPreset,
+} from "@/lib/studio/canvasPresets";
+import {
+  studioFonts,
+  activeStudioFontIds,
+  isActiveStudioFont,
+  type StudioFont,
+} from "@/lib/studio/fonts";
 import {
   AlignLeft,
   AlignCenter,
@@ -68,17 +78,23 @@ import { cloneAmbientGlowSources, studioAmbientGlowPresets } from "@/lib/studio/
 import StudioAmbientGlowPresets from "./StudioAmbientGlowPresets";
 import StudioShape from "./StudioShape";
 import StudioRotationHandle from "./StudioRotationHandle";
+import StudioPlatformGuides from "./StudioPlatformGuides";
+
 import { flushSync } from "react-dom";
+
 import type {
   CloudProjectRecord,
   CloudProjectSession,
   CloudProjectSummary,
 } from "@/lib/studio/cloudTypes";
+
 import StudioCloudProjectPreview from "./StudioCloudProjectPreview";
 import StudioSlidePreview from "./StudioSlidePreview";
 import StudioToolbarGroup from "./StudioToolbarGroup";
 import { createId } from "@/lib/studio/createId";
 import useStudioCanvasGestures from "@/lib/studio/hooks/useStudioCanvasGestures";
+
+import { getStudioPlatformGuide, getStudioPlatformGuideMode } from "@/lib/studio/platformGuides";
 
 const STUDIO_STORAGE_KEY = "arielaisrael-studio-project-v1";
 
@@ -373,6 +389,9 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
 
   const [showGrid, setShowGrid] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
+  const [showPlatformGuides, setShowPlatformGuides] = useState(true);
+
+  const [platformGuideMode, setPlatformGuideMode] = useState<string>("");
   const [gridSize, setGridSize] = useState(20);
 
   type ToolbarMenu = "file" | "export" | "add" | "edit" | "view";
@@ -499,6 +518,13 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
   const activeSlide = project.slides.find((slide) => slide.id === project.activeSlideId);
 
   const canvasSize = canvasPresets[canvasPreset];
+
+  const activePlatformGuide = getStudioPlatformGuide(canvasPreset);
+
+  const activePlatformGuideMode = getStudioPlatformGuideMode(canvasPreset, platformGuideMode);
+
+  const platformGuidesVisible =
+    showPlatformGuides && Boolean(activePlatformGuideMode) && !exportingPng && !exportingAllSlides;
 
   function restoreProject(nextProject: StudioProject) {
     const slide = nextProject.slides.find((item) => item.id === nextProject.activeSlideId);
@@ -3758,14 +3784,22 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
             >
               <select
                 aria-label="Canvas format"
-                value={canvasPreset}
+                value={canonicalCanvasPreset(canvasPreset)}
                 onChange={(event) => updateCanvasPreset(event.target.value as CanvasPreset)}
                 className="studio-field w-auto px-3 py-2 text-sm"
               >
-                {Object.entries(canvasPresets).map(([key, preset]) => (
-                  <option key={key} value={key}>
-                    {preset.label} ({preset.width} × {preset.height})
-                  </option>
+                {canvasPresetGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.presets.map((key) => {
+                      const preset = canvasPresets[key];
+
+                      return (
+                        <option key={key} value={key}>
+                          {preset.label} ({preset.width} × {preset.height})
+                        </option>
+                      );
+                    })}
+                  </optgroup>
                 ))}
               </select>
 
@@ -3826,6 +3860,72 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                   </select>
                 </label>
               </div>
+
+              {activePlatformGuide && (
+                <div className="studio-platform-guide-controls">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={showPlatformGuides}
+                      onChange={(event) => setShowPlatformGuides(event.target.checked)}
+                      className="cursor-pointer accent-[#ED3F98]"
+                    />
+                    Platform Guides
+                  </label>
+
+                  {showPlatformGuides && activePlatformGuideMode && (
+                    <>
+                      <label className="studio-platform-guide-mode text-sm">
+                        <span className="text-xs font-medium">Platform preview</span>
+
+                        <select
+                          aria-label="Platform guide preview"
+                          value={activePlatformGuideMode.id}
+                          onChange={(event) => setPlatformGuideMode(event.target.value)}
+                          className="studio-field px-3 py-2 text-sm"
+                        >
+                          {activePlatformGuide.modes.map((mode) => (
+                            <option key={mode.id} value={mode.id}>
+                              {mode.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <p className="studio-platform-guide-description">
+                        {activePlatformGuideMode.description}
+                      </p>
+
+                      <div className="studio-platform-guide-legend">
+                        {(activePlatformGuideMode.visibleArea ||
+                          activePlatformGuideMode.recommendedArea ||
+                          activePlatformGuideMode.circularSafeArea) && (
+                          <span className="studio-platform-guide-legend-item">
+                            <span className="studio-platform-guide-swatch" aria-hidden="true" />
+                            Content-safe area
+                          </span>
+                        )}
+
+                        {(activePlatformGuideMode.profileObstruction ||
+                          activePlatformGuideMode.obstructionArea ||
+                          activePlatformGuideMode.circularCrop) && (
+                          <span className="studio-platform-guide-legend-item">
+                            <span
+                              className="studio-platform-guide-swatch studio-platform-guide-swatch-obstruction"
+                              aria-hidden="true"
+                            />
+                            Crop / obstruction
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-[10px] opacity-60">
+                        Guides are excluded from artwork exports.
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
             </StudioToolbarGroup>
           </div>
 
@@ -4608,6 +4708,15 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                 </div>
               )}
 
+              {platformGuidesVisible && (
+                <StudioPlatformGuides
+                  canvasPreset={canvasPreset}
+                  canvasWidth={canvasSize.width}
+                  canvasHeight={canvasSize.height}
+                  modeId={activePlatformGuideMode?.id}
+                />
+              )}
+
               {(alignmentGuides.vertical !== null || alignmentGuides.horizontal !== null) && (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40">
                   {alignmentGuides.vertical !== null && (
@@ -4734,7 +4843,7 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                               ? studioGradientToCSS(element.gradient)
                               : brandColor(element.color),
                           borderRadius: element.radius * scale,
-                          border: `1px solid ${brandColor("glass-border")}`,
+                          border: `1px solid ${studioArtworkStyles.cardBorder}`,
                           backdropFilter: "blur(16px)",
                         }}
                         onPointerDown={(event) => handleDragStart(event, element)}
@@ -5140,11 +5249,18 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                       disabled={selected.locked}
                       className="studio-field"
                     >
-                      {Object.entries(studioFonts).map(([key, font]) => (
-                        <option key={key} value={key}>
-                          {font.category} · {font.label}
+                      {selected.type === "text" && !isActiveStudioFont(selected.fontFamily) && (
+                        <option value={selected.fontFamily}>
+                          {studioFonts[selected.fontFamily].label} (Legacy)
                         </option>
-                      ))}
+                      )}
+                      {activeStudioFontIds
+                        .map((key) => [key, studioFonts[key]] as const)
+                        .map(([key, font]) => (
+                          <option key={key} value={key}>
+                            {font.category} · {font.label}
+                          </option>
+                        ))}
                     </select>
                   </label>
 

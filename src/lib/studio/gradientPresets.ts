@@ -1,4 +1,5 @@
 import type { StudioGradient } from "./types";
+import { resolveArtworkColor } from "./brandColors";
 
 export type StudioGradientPreset = {
   id: string;
@@ -104,9 +105,11 @@ export function studioGradientToCSS(gradient: StudioGradient): string {
 
   const stops = [...gradient.stops]
     .sort((a, b) => a.position - b.position)
-    .map(
-      (stop) => `color-mix(in srgb, ${stop.color} ${alpha * 100}%, transparent) ${stop.position}%`,
-    )
+    .map((stop) => {
+      const color = resolveArtworkColor(stop.color);
+
+      return `color-mix(in srgb, ${color} ${alpha * 100}%, transparent) ${stop.position}%`;
+    })
     .join(", ");
 
   if (gradient.type === "radial") {

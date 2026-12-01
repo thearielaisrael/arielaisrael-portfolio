@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { StudioProject } from "@/lib/studio/types";
 import { canvasPresets } from "@/lib/studio/canvasPresets";
-import { brandColor } from "@/lib/studio/brandColors";
+import {
+  brandColor,
+  studioArtworkStyles,
+} from "@/lib/studio/brandColors";
 import { studioFonts } from "@/lib/studio/fonts";
 import { studioGradientToCSS } from "@/lib/studio/gradientPresets";
 
@@ -119,7 +122,7 @@ export default function StudioSlidePreview({
                           ? studioGradientToCSS(element.gradient)
                           : brandColor(element.color),
                       borderRadius: element.radius,
-                      border: `1px solid ${brandColor("glass-border")}`,
+                      border: `1px solid ${studioArtworkStyles.cardBorder}`,
                       backdropFilter: "blur(16px)",
                     }}
                   >

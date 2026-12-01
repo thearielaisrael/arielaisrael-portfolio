@@ -2,6 +2,9 @@
 
 import type { StudioGradient } from "@/lib/studio/types";
 import { createId } from "@/lib/studio/createId";
+import { resolveColorInputValue } from "@/lib/studio/brandColors";
+
+import BrandColorPicker from "./BrandColorPicker";
 
 type StudioGradientEditorProps = {
   gradient: StudioGradient;
@@ -128,13 +131,28 @@ export default function StudioGradientEditor({
                 <span>Color</span>
                 <input
                   type="color"
-                  value={stop.color}
+                  value={resolveColorInputValue(stop.color)}
                   disabled={disabled}
                   onChange={(event) => updateStop(stop.id, { color: event.target.value })}
                   aria-label={`Color for stop ${index + 1}`}
                   className="studio-color-swatch h-8 w-8 shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
                 />
               </label>
+
+              <details className="border-border rounded-lg border">
+                <summary className="cursor-pointer px-3 py-2 text-xs font-medium">
+                  Brand colors
+                </summary>
+
+                <div className="p-3 pt-1">
+                  <BrandColorPicker
+                    label="Gradient stop color"
+                    value={stop.color}
+                    disabled={disabled}
+                    onChange={(color) => updateStop(stop.id, { color })}
+                  />
+                </div>
+              </details>
 
               <label className="block space-y-2 text-sm">
                 <span>Position: {stop.position}%</span>

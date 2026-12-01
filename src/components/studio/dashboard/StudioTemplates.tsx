@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 
 import { Copy, LayoutTemplate, PencilLine, RefreshCw, Search, Star, Trash2 } from "lucide-react";
 
-import { canvasPresets } from "@/lib/studio/canvasPresets";
+import { canvasPresets, canvasPresetGroups, matchesCanvasPreset } from "@/lib/studio/canvasPresets";
 
 import type { StudioTemplateSummary, StudioTemplateSort } from "@/lib/studio/templateTypes";
 
@@ -130,7 +130,7 @@ export default function StudioTemplates({ initialTemplateId }: StudioTemplatesPr
         return false;
       }
 
-      if (format !== "all" && template.canvas_preset !== format) {
+      if (format !== "all" && !matchesCanvasPreset(template.canvas_preset, format)) {
         return false;
       }
 
@@ -466,10 +466,14 @@ export default function StudioTemplates({ initialTemplateId }: StudioTemplatesPr
               >
                 <option value="all">All formats</option>
 
-                {Object.entries(canvasPresets).map(([key, preset]) => (
-                  <option key={key} value={key}>
-                    {preset.label}
-                  </option>
+                {canvasPresetGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.presets.map((key) => (
+                      <option key={key} value={key}>
+                        {canvasPresets[key].label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>
