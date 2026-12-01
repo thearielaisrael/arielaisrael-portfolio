@@ -3,7 +3,7 @@ import {
   generateStudioParticles,
   generateStudioParticleConnections,
 } from "@/lib/studio/particleGenerator";
-import { brandColor, type BrandColorToken } from "@/lib/studio/brandColors";
+import { resolveArtworkColor } from "@/lib/studio/brandColors";
 
 type StudioParticleLayerProps = {
   effect: StudioBackgroundEffect;
@@ -25,9 +25,7 @@ export default function StudioParticleLayer({
   const viewBoxWidth = 1000;
   const viewBoxHeight = (canvasHeight / canvasWidth) * viewBoxWidth;
 
-  const nodeColor = effect.color.startsWith("#")
-    ? effect.color
-    : brandColor(effect.color as BrandColorToken);
+  const nodeColor = resolveArtworkColor(effect.color);
 
   const particles = generateStudioParticles(effect.particles, effect.seed);
   const connections = generateStudioParticleConnections(

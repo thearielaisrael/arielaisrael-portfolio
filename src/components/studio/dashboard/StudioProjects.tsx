@@ -18,7 +18,7 @@ import {
   LayoutTemplate,
 } from "lucide-react";
 
-import { canvasPresets } from "@/lib/studio/canvasPresets";
+import { canvasPresets, canvasPresetGroups, matchesCanvasPreset } from "@/lib/studio/canvasPresets";
 
 import type {
   CloudProjectSummary,
@@ -146,7 +146,7 @@ export default function StudioProjects() {
         return false;
       }
 
-      if (format !== "all" && project.canvas_preset !== format) {
+      if (format !== "all" && !matchesCanvasPreset(project.canvas_preset, format)) {
         return false;
       }
 
@@ -628,10 +628,14 @@ export default function StudioProjects() {
               >
                 <option value="all">All formats</option>
 
-                {Object.entries(canvasPresets).map(([key, preset]) => (
-                  <option key={key} value={key}>
-                    {preset.label}
-                  </option>
+                {canvasPresetGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.presets.map((key) => (
+                      <option key={key} value={key}>
+                        {canvasPresets[key].label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>

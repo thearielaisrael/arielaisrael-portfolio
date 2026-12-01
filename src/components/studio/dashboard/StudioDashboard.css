@@ -751,3 +751,140 @@
     transition: none;
   }
 }
+
+/* ============================================================
+   Canvas format library
+============================================================ */
+
+.studio-format-controls {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.studio-format-search {
+  width: 100%;
+  min-width: 0;
+}
+
+.studio-format-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-format-filter {
+  padding: 0.5rem 0.8rem;
+
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+
+  background: var(--color-surface);
+  color: var(--color-foreground);
+
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.studio-format-filter:hover {
+  border-color: var(--color-accent);
+}
+
+.studio-format-filter[aria-pressed="true"] {
+  background: var(--color-accent-muted);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.studio-format-filter:focus-visible {
+  outline: 2px solid var(--color-focus-brand);
+  outline-offset: 2px;
+}
+
+.studio-format-groups {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.studio-format-group {
+  min-width: 0;
+}
+
+.studio-format-group-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+
+  margin-bottom: 0.65rem;
+}
+
+.studio-format-group-heading h3 {
+  color: var(--color-foreground);
+
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.studio-format-group-heading > span {
+  color: var(--color-muted);
+
+  font-family: var(--font-geist-mono);
+  font-size: 0.65rem;
+}
+
+.studio-preset-info .studio-preset-description {
+  display: block;
+
+  margin-top: 0.25rem;
+
+  color: var(--color-muted);
+
+  font-size: 0.68rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.studio-format-group .studio-quick-create-card {
+  min-height: 105px;
+}
+
+.studio-format-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+
+  padding: 2rem 1rem;
+
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 0.85rem;
+
+  text-align: center;
+}
+
+.studio-format-empty p {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .studio-format-filter {
+    font-size: 0.7rem;
+  }
+
+  .studio-format-groups {
+    gap: 1.15rem;
+  }
+
+  .studio-format-group .studio-quick-create-card {
+    min-height: 132px;
+  }
+}

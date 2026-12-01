@@ -1,5 +1,5 @@
 import type { StudioBackgroundEffect } from "@/lib/studio/types";
-import { brandColor, type BrandColorToken } from "@/lib/studio/brandColors";
+import { resolveArtworkColor } from "@/lib/studio/brandColors";
 
 type StudioPatternLayerProps = {
   effect: StudioBackgroundEffect;
@@ -12,9 +12,7 @@ export default function StudioPatternLayer({ effect }: StudioPatternLayerProps) 
 
   const pattern = effect.pattern;
 
-  const patternColor = effect.color.startsWith("#")
-    ? effect.color
-    : brandColor(effect.color as BrandColorToken);
+  const patternColor = resolveArtworkColor(effect.color);
 
   const spacing = Math.max(8, pattern.spacing * (effect.scale / 100));
 

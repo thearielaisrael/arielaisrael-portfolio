@@ -4,7 +4,7 @@ import "./StudioResponsive.css";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import BrandColorPicker from "./BrandColorPicker";
-import { brandColor, type BrandColorToken } from "@/lib/studio/brandColors";
+import { brandColor, studioArtworkStyles, type BrandColorToken } from "@/lib/studio/brandColors";
 import type {
   StudioElement,
   StudioProject,
@@ -12,8 +12,18 @@ import type {
   StudioGradient,
   StudioShapeType,
 } from "@/lib/studio/types";
-import { canvasPresets, type CanvasPreset } from "@/lib/studio/canvasPresets";
-import { studioFonts, type StudioFont } from "@/lib/studio/fonts";
+import {
+  canvasPresets,
+  canvasPresetGroups,
+  canonicalCanvasPreset,
+  type CanvasPreset,
+} from "@/lib/studio/canvasPresets";
+import {
+  studioFonts,
+  activeStudioFontIds,
+  isActiveStudioFont,
+  type StudioFont,
+} from "@/lib/studio/fonts";
 import {
   AlignLeft,
   AlignCenter,
@@ -3758,14 +3768,22 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
             >
               <select
                 aria-label="Canvas format"
-                value={canvasPreset}
+                value={canonicalCanvasPreset(canvasPreset)}
                 onChange={(event) => updateCanvasPreset(event.target.value as CanvasPreset)}
                 className="studio-field w-auto px-3 py-2 text-sm"
               >
-                {Object.entries(canvasPresets).map(([key, preset]) => (
-                  <option key={key} value={key}>
-                    {preset.label} ({preset.width} × {preset.height})
-                  </option>
+                {canvasPresetGroups.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.presets.map((key) => {
+                      const preset = canvasPresets[key];
+
+                      return (
+                        <option key={key} value={key}>
+                          {preset.label} ({preset.width} × {preset.height})
+                        </option>
+                      );
+                    })}
+                  </optgroup>
                 ))}
               </select>
 
@@ -4734,7 +4752,7 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                               ? studioGradientToCSS(element.gradient)
                               : brandColor(element.color),
                           borderRadius: element.radius * scale,
-                          border: `1px solid ${brandColor("glass-border")}`,
+                          border: `1px solid ${studioArtworkStyles.cardBorder}`,
                           backdropFilter: "blur(16px)",
                         }}
                         onPointerDown={(event) => handleDragStart(event, element)}
@@ -5140,11 +5158,18 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
                       disabled={selected.locked}
                       className="studio-field"
                     >
-                      {Object.entries(studioFonts).map(([key, font]) => (
-                        <option key={key} value={key}>
-                          {font.category} · {font.label}
+                      {selected.type === "text" && !isActiveStudioFont(selected.fontFamily) && (
+                        <option value={selected.fontFamily}>
+                          {studioFonts[selected.fontFamily].label} (Legacy)
                         </option>
-                      ))}
+                      )}
+                      {activeStudioFontIds
+                        .map((key) => [key, studioFonts[key]] as const)
+                        .map(([key, font]) => (
+                          <option key={key} value={key}>
+                            {font.category} · {font.label}
+                          </option>
+                        ))}
                     </select>
                   </label>
 

@@ -44,3 +44,28 @@ export const studioFonts = {
 } as const;
 
 export type StudioFont = keyof typeof studioFonts;
+
+/**
+ * Fonts available for new Studio designs.
+ *
+ * The complete studioFonts registry remains intact
+ * for backward compatibility with saved artwork.
+ */
+export const activeStudioFontIds = [
+  "plus-jakarta-sans",
+  "nunito-sans",
+  "geist-mono",
+  "great-vibes",
+] as const satisfies readonly StudioFont[];
+
+export type ActiveStudioFont = (typeof activeStudioFontIds)[number];
+
+export const legacyStudioFontIds = [
+  "cormorant-garamond",
+  "playfair-display",
+  "dm-sans",
+] as const satisfies readonly StudioFont[];
+
+export function isActiveStudioFont(font: StudioFont): font is ActiveStudioFont {
+  return activeStudioFontIds.some((activeFont) => activeFont === font);
+}

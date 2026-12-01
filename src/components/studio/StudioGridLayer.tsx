@@ -1,5 +1,5 @@
 import type { StudioBackgroundEffect } from "@/lib/studio/types";
-import { brandColor, type BrandColorToken } from "@/lib/studio/brandColors";
+import { resolveArtworkColor } from "@/lib/studio/brandColors";
 
 type StudioGridLayerProps = {
   effect: StudioBackgroundEffect;
@@ -12,9 +12,7 @@ export default function StudioGridLayer({ effect }: StudioGridLayerProps) {
 
   const grid = effect.grid;
 
-  const gridColor = effect.color.startsWith("#")
-    ? effect.color
-    : brandColor(effect.color as BrandColorToken);
+  const gridColor = resolveArtworkColor(effect.color);
 
   const spacing = Math.max(4, grid.spacing * (effect.scale / 100));
   const lineWidth = Math.max(0.25, grid.lineWidth);

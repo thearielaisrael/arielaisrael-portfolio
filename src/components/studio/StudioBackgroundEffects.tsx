@@ -4,6 +4,7 @@ import StudioGlowSources from "./StudioGlowSources";
 import StudioParticleLayer from "./StudioParticleLayer";
 import StudioGridLayer from "./StudioGridLayer";
 import StudioPatternLayer from "./StudioPatternLayer";
+import { resolveArtworkColor } from "@/lib/studio/brandColors";
 
 type StudioBackgroundEffectsProps = {
   effects: StudioBackgroundEffect[];
@@ -43,9 +44,11 @@ export default function StudioBackgroundEffects({
                 style={{
                   background: effect.gradient
                     ? studioGradientToCSS(effect.gradient)
-                    : `linear-gradient(135deg, ${effect.color}, ${
-                        effect.secondaryColor ?? "transparent"
-                      })`,
+                    : `linear-gradient(
+                      135deg,
+                      ${resolveArtworkColor(effect.color)},
+                      ${resolveArtworkColor(effect.secondaryColor ?? "transparent")}
+                     )`,
                   opacity: effect.gradient ? 1 : effect.opacity / 100,
                 }}
               />

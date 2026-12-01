@@ -1,6 +1,7 @@
 "use client";
 
 import type { StudioAmbientGlowSource } from "@/lib/studio/types";
+import { resolveArtworkColor } from "@/lib/studio/brandColors";
 
 type StudioGlowSourcesProps = {
   sources: StudioAmbientGlowSource[];
@@ -119,6 +120,7 @@ export default function StudioGlowSources({
         const radius = source.radius * scaleMultiplier;
         const diameter = radius * 2;
         const sourceOpacity = Math.min(1, (source.opacity / 100) * intensityMultiplier);
+        const sourceColor = resolveArtworkColor(source.color);
 
         return (
           <div
@@ -133,9 +135,9 @@ export default function StudioGlowSources({
               borderRadius: "50%",
               background: `radial-gradient(
                 ellipse,
-                color-mix(in srgb, ${source.color} ${sourceOpacity * 100}%, transparent) 0%,
-                color-mix(in srgb, ${source.color} ${sourceOpacity * 65}%, transparent) 18%,
-                color-mix(in srgb, ${source.color} ${sourceOpacity * 28}%, transparent) 43%,
+                color-mix(in srgb, ${sourceColor} ${sourceOpacity * 100}%, transparent) 0%,
+                color-mix(in srgb, ${sourceColor} ${sourceOpacity * 65}%, transparent) 18%,
+                color-mix(in srgb, ${sourceColor} ${sourceOpacity * 28}%, transparent) 43%,
                 transparent 75%
               )`,
               mixBlendMode: isPinkInformaticsNight ? "screen" : "normal",
