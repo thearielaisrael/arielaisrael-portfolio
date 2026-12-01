@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { X } from "lucide-react";
+
+import StudioDialog from "../feedback/StudioDialog";
 
 type StudioLibraryDialogProps = {
   title: string;
@@ -19,61 +19,16 @@ export default function StudioLibraryDialog({
   onClose,
   children,
 }: StudioLibraryDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-
-    if (dialog && !dialog.open) {
-      dialog.showModal();
-    }
-
-    return () => {
-      if (dialog?.open) {
-        dialog.close();
-      }
-    };
-  }, []);
-
   return (
-    <dialog
-      ref={dialogRef}
-      className="studio-library-dialog"
-      aria-labelledby="studio-library-dialog-title"
-      onCancel={(event) => {
-        event.preventDefault();
-
-        if (!busy) {
-          onClose();
-        }
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) {
-          onClose();
-        }
-      }}
+    <StudioDialog
+      title={title}
+      description={description}
+      busy={busy}
+      dismissOnBackdrop={true}
+      className="studio-feedback-library-dialog"
+      onClose={onClose}
     >
-      <div className="studio-library-dialog-inner">
-        <header className="studio-library-dialog-header">
-          <div>
-            <h2 id="studio-library-dialog-title">{title}</h2>
-
-            {description && <p>{description}</p>}
-          </div>
-
-          <button
-            type="button"
-            className="studio-dashboard-icon-button"
-            aria-label="Close dialog"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <X size={19} />
-          </button>
-        </header>
-
-        {children}
-      </div>
-    </dialog>
+      <div className="studio-feedback-library-content">{children}</div>
+    </StudioDialog>
   );
 }

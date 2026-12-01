@@ -79,6 +79,7 @@ import StudioAmbientGlowPresets from "./StudioAmbientGlowPresets";
 import StudioShape from "./StudioShape";
 import StudioRotationHandle from "./StudioRotationHandle";
 import StudioPlatformGuides from "./StudioPlatformGuides";
+import { useStudioFeedback } from "./feedback/StudioFeedbackProvider";
 
 import { flushSync } from "react-dom";
 
@@ -420,10 +421,18 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
     }
 
     document.addEventListener("pointerdown", handleOutsidePointer);
+
+    if (document.querySelector(".studio-feedback-dialog[open]")) {
+      return;
+    }
     document.addEventListener("keydown", handleEscape);
 
     return () => {
       document.removeEventListener("pointerdown", handleOutsidePointer);
+
+      if (document.querySelector(".studio-feedback-dialog[open]")) {
+        return;
+      }
       document.removeEventListener("keydown", handleEscape);
     };
   }, [activeToolbarMenu]);
@@ -437,6 +446,8 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
   const [activeCompactPanel, setActiveCompactPanel] = useState<"layers" | "properties" | null>(
     null,
   );
+
+  const feedback = useStudioFeedback();
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 1199px)");
@@ -464,9 +475,15 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       }
     }
 
+    if (document.querySelector(".studio-feedback-dialog[open]")) {
+      return;
+    }
     window.addEventListener("keydown", handlePanelKeyDown);
 
     return () => {
+      if (document.querySelector(".studio-feedback-dialog[open]")) {
+        return;
+      }
       window.removeEventListener("keydown", handlePanelKeyDown);
     };
   }, [activeCompactPanel]);
@@ -885,18 +902,44 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
     }
   }
 
+  async function withProjectDecision<T>(request: () => Promise<T>): Promise<T | null> {
+    if (cloudBusyRef.current || exportBusyRef.current || !storageReady) {
+      return null;
+    }
+
+    cloudBusyRef.current = true;
+    setProjectOperationBusy(true);
+
+    try {
+      return await request();
+    } finally {
+      cloudBusyRef.current = false;
+      setProjectOperationBusy(false);
+    }
+  }
+
   async function deleteCloudProject(id: string, name: string) {
     if (cloudBusyRef.current || exportBusyRef.current || cloudDeletingId || !storageReady) {
       return;
     }
 
-    const confirmed = window.confirm(
-      `Permanently delete "${name}" from your cloud library?\n\n` +
-        "This cannot be undone. Your downloaded JSON backups " +
-        "and local browser data will not be deleted.",
+    const confirmed = await withProjectDecision(() =>
+      feedback.confirm({
+        title: "Delete this project?",
+        description:
+          `"${name}" will be permanently removed from your cloud library.\n\n` +
+          "This cannot be undone. Your downloaded JSON backups " +
+          "and local browser data will not be deleted.",
+        confirmLabel: "Delete Project",
+        cancelLabel: "Cancel",
+        variant: "danger",
+        tone: "warning",
+      }),
     );
 
-    if (!confirmed) return;
+    if (!confirmed || cloudBusyRef.current || exportBusyRef.current) {
+      return;
+    }
 
     cloudBusyRef.current = true;
     setProjectOperationBusy(true);
@@ -927,7 +970,13 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
         setSaveStatus("Cloud project deleted — current design retained locally");
       }
 
-      setCloudNotice(`"${name}" was deleted from your cloud library.`);
+      setCloudNotice(null);
+
+      feedback.notify({
+        title: "Project deleted",
+        description: `"${name}" was removed from your cloud library.`,
+        type: "success",
+      });
     } catch (error) {
       setCloudNotice(error instanceof Error ? error.message : "Cloud project deletion failed.");
     } finally {
@@ -942,12 +991,21 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       return;
     }
 
-    if (
-      !window.confirm(
-        "Open this cloud project? Your current editor will be replaced. " +
-          "Use Download JSON first if you have unsaved work.",
-      )
-    ) {
+    const confirmed = await withProjectDecision(() =>
+      feedback.confirm({
+        title: "Open this project?",
+        description:
+          "The selected cloud project will replace the design " +
+          "currently open in your editor.\n\n" +
+          "Use Download JSON first if you have unsaved work " +
+          "that you want to preserve.",
+        confirmLabel: "Open Project",
+        cancelLabel: "Keep Editing",
+        tone: "warning",
+      }),
+    );
+
+    if (!confirmed || cloudBusyRef.current || exportBusyRef.current) {
       return;
     }
 
@@ -996,6 +1054,12 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
 
       setCloudLibraryOpen(false);
       setSaveStatus("Cloud project opened");
+
+      feedback.notify({
+        title: "Project opened",
+        description: record.document.name,
+        type: "success",
+      });
     } catch (error) {
       setCloudNotice(error instanceof Error ? error.message : "Could not open project.");
     } finally {
@@ -1228,7 +1292,7 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
     }
   }
 
-  function saveProjectAsCopy() {
+  async function saveProjectAsCopy() {
     if (
       !cloudSessionRef.current ||
       projectActionsDisabled ||
@@ -1238,37 +1302,57 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       return;
     }
 
-    const name = window.prompt(
-      "Save a separate copy of this project:",
-      `${projectRef.current.name} Copy`,
+    const name = await withProjectDecision(() =>
+      feedback.prompt({
+        title: "Save a project copy",
+        description: "Create a separate cloud project while preserving " + "your original design.",
+        label: "Project name",
+        defaultValue: `${projectRef.current.name} Copy`.slice(0, 200),
+        placeholder: "Enter a project name",
+        confirmLabel: "Save Copy",
+        cancelLabel: "Cancel",
+        required: true,
+        maxLength: 200,
+      }),
     );
 
-    if (name === null) return;
+    if (name === null || cloudBusyRef.current || exportBusyRef.current) {
+      return;
+    }
 
     const trimmedName = name.trim();
 
     if (!trimmedName) {
-      setCloudNotice("Please enter a project name.");
       return;
     }
 
-    void createCloudProject(trimmedName);
+    await createCloudProject(trimmedName);
   }
 
-  function createNewProject(preset: CanvasPreset = "instagramPortrait") {
+  async function createNewProject(preset: CanvasPreset = "instagramPortrait") {
     if (projectActionsDisabled || cloudBusyRef.current || exportBusyRef.current) {
       return;
     }
 
-    const message =
-      !cloudSession || cloudDirty
-        ? "Create a new project? Your current editor will be " +
-          "replaced. Use Download JSON first if you want " +
-          "to preserve your current unsynchronized design."
-        : "Create a new project? Your existing cloud project " +
-          "will remain available in the Cloud Library.";
+    const hasUnsynchronizedDesign = !cloudSession || cloudDirty;
 
-    if (!window.confirm(message)) return;
+    const confirmed = await withProjectDecision(() =>
+      feedback.confirm({
+        title: "Create a new design?",
+        description: hasUnsynchronizedDesign
+          ? "Your current design will be replaced.\n\n" +
+            "Use Download JSON first if you want to " +
+            "preserve your unsynchronized work."
+          : "Your existing cloud project will remain " + "available in your project library.",
+        confirmLabel: "Create Design",
+        cancelLabel: "Keep Editing",
+        tone: hasUnsynchronizedDesign ? "warning" : "info",
+      }),
+    );
+
+    if (!confirmed || cloudBusyRef.current || exportBusyRef.current) {
+      return;
+    }
 
     const slideId = createId();
 
@@ -1307,6 +1391,15 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
     setHasCopiedElement(false);
 
     setSaveStatus("New project created");
+
+    feedback.notify({
+      title: "New design created",
+      description:
+        `${canvasPresets[preset].label} · ` +
+        `${canvasPresets[preset].width} × ` +
+        `${canvasPresets[preset].height}`,
+      type: "success",
+    });
   }
 
   function clearLaunchRequest() {
@@ -1333,7 +1426,7 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
     }
 
     if (requestedPreset) {
-      createNewProject(requestedPreset);
+      void createNewProject(requestedPreset);
     }
   }
 
@@ -1418,13 +1511,19 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
         throw new Error("This is not a supported Studio project file.");
       }
 
-      if (
-        !window.confirm(
-          "Replace your current Studio project with the " +
-            "imported project? Make sure you have saved " +
-            "any changes you wish to keep.",
-        )
-      ) {
+      const confirmed = await feedback.confirm({
+        title: "Import this design?",
+        description:
+          `File: ${file.name}\n\n` +
+          "The imported design will replace your current " +
+          "editor contents. Make sure you have preserved " +
+          "any changes you wish to keep.",
+        confirmLabel: "Import Design",
+        cancelLabel: "Keep Editing",
+        tone: "warning",
+      });
+
+      if (!confirmed) {
         return;
       }
 
@@ -1439,8 +1538,33 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       setCloudNotice(null);
 
       setSaveStatus("Project imported");
+
+      feedback.notify({
+        title: "Design imported",
+        description:
+          "Your imported design is ready to edit. " +
+          "Save it to your cloud library when you're ready.",
+        type: "success",
+      });
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Could not open project.");
+      console.error("Studio project import failed:", error);
+
+      void feedback.dialog({
+        title: "Could not import design",
+        description:
+          error instanceof Error
+            ? error.message
+            : "This file could not be opened as a Studio project.",
+        tone: "error",
+        cancelActionId: "close",
+        actions: [
+          {
+            id: "close",
+            label: "Close",
+            variant: "primary",
+          },
+        ],
+      });
     } finally {
       cloudBusyRef.current = false;
       setProjectOperationBusy(false);
@@ -1496,9 +1620,32 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       link.href = image;
       link.download = `${project.name.trim().replace(/[^a-z0-9_-]+/gi, "-") || "studio"}-${activeSlide?.name.replace(/[^a-z0-9_-]+/gi, "-") || "slide"}.png`;
       link.click();
+
+      feedback.notify({
+        title: "PNG export ready",
+        description: `${canvasSize.width} × ${canvasSize.height} px · ` + "Download requested.",
+        type: "success",
+        dedupeKey: "studio-png-export",
+      });
     } catch (error) {
       console.error("PNG export failed:", error);
-      window.alert("PNG export failed. Check the browser console for details.");
+
+      void feedback.dialog({
+        title: "PNG export unsuccessful",
+        description:
+          "Your artwork could not be exported.\n\n" +
+          (error instanceof Error ? error.message : "An unexpected rendering error occurred.") +
+          "\n\nYou can close this message and try exporting again.",
+        tone: "error",
+        cancelActionId: "close",
+        actions: [
+          {
+            id: "close",
+            label: "Close",
+            variant: "primary",
+          },
+        ],
+      });
     } finally {
       setSelectedId(previouslySelected);
       setShowGrid(previousGrid);
@@ -1624,15 +1771,35 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       link.click();
       link.remove();
 
+      feedback.notify({
+        title: "Carousel export ready",
+        description: `${slides.length} ${
+          slides.length === 1 ? "slide" : "slides"
+        } · ZIP download requested.`,
+        type: "success",
+        dedupeKey: "studio-zip-export",
+      });
+
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       console.error("Multi-slide export failed:", error);
 
-      window.alert(
-        error instanceof Error
-          ? `Multi-slide export failed: ${error.message}`
-          : "Multi-slide export failed.",
-      );
+      void feedback.dialog({
+        title: "Carousel export unsuccessful",
+        description:
+          "The Studio could not finish exporting your slides.\n\n" +
+          (error instanceof Error ? error.message : "An unexpected export error occurred.") +
+          "\n\nYou can close this message and try again.",
+        tone: "error",
+        cancelActionId: "close",
+        actions: [
+          {
+            id: "close",
+            label: "Close",
+            variant: "primary",
+          },
+        ],
+      });
     } finally {
       // Restore the editor to the exact slide and selection
       // that were active before exporting.
@@ -3421,9 +3588,15 @@ export default function StudioEditor({ requestedProjectId, requestedPreset }: St
       }
     }
 
+    if (document.querySelector(".studio-feedback-dialog[open]")) {
+      return;
+    }
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      if (document.querySelector(".studio-feedback-dialog[open]")) {
+        return;
+      }
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [elements, past, future, editingTextId, selectedId, syncActiveSlide, editorLocked]);
